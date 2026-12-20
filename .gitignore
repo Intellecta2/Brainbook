@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.env*
+!.env.example
+.data/
+.superdesign/
+.vercel/
+.DS_Store
