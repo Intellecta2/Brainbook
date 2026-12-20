@@ -50,6 +50,13 @@ $brainbook$;
 `;
 
 export async function connect(connectionString, secret, origin) {
+  // Keep certificate and hostname checks explicit across pg major versions.
+  // The loopback-only development and test databases do not use TLS.
+  if (new URL(origin).protocol === "https:") {
+    const dbUrl = new URL(connectionString);
+    dbUrl.searchParams.set("sslmode", "verify-full");
+    connectionString = dbUrl.href;
+  }
   const pool = new pg.Pool({
     connectionString,
     max: 4,
