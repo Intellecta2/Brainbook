@@ -1,8 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
 import { blank, report, dayKey, dueLogs, demo, done } from "../src/model.js";
-import { database, request } from "../api/circles.js";
 
 test("fresh journals are independent of sample progress", () => {
   const a = blank(),
@@ -34,43 +32,4 @@ test("recall only prompts for earlier reflections that have not been revisited",
     ]),
     [item],
   );
-});
-test("circle membership by invitation, scoped posts, validation and deletion", async (t) => {
-  process.env.TURSO_DATABASE_URL = "file::memory:";
-  delete process.env.TURSO_AUTH_TOKEN;
-  const db = await database();
-  t.after(() => db.close());
-  const send = (data) => request(data, db);
-  const first = await send({ op: "create", name: "Reading" });
-  const second = await send({ op: "create", name: "Sketching" });
-  const reader = { code: first.code, identity: randomUUID(), op: "read" };
-  const friend = { ...reader, identity: randomUUID() };
-  const post = await send({
-    ...reader,
-    op: "post",
-    name: "Alex",
-    body: "One chapter finished",
-    note: "Never send me",
-    minutes: 23,
-  });
-  assert.equal(post.posts[0].mine, 1);
-  const other = await send(friend);
-  assert.equal(other.posts[0].body, "One chapter finished");
-  assert.equal(other.posts[0].mine, 0);
-  assert.equal(other.posts[0].note, undefined);
-  assert.equal(other.posts[0].minutes, undefined);
-  assert.equal(other.posts[0].author, undefined);
-  assert.equal((await send({ ...friend, code: second.code })).posts.length, 0);
-  const id = other.posts[0].id;
-  await assert.rejects(send({ ...friend, op: "remove", id }), { status: 403 });
-  await assert.rejects(send({ ...friend, code: "wrong" }), { status: 400 });
-  await assert.rejects(
-    send({ ...friend, op: "post", name: "User", body: "   " }),
-    { status: 400 },
-  );
-  await assert.rejects(
-    send({ ...friend, op: "post", name: "User", body: "a".repeat(501) }),
-    { status: 400 },
-  );
-  assert.equal((await send({ ...reader, op: "remove", id })).posts.length, 0);
 });

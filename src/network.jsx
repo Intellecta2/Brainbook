@@ -26,7 +26,18 @@ import {
   Category,
   Thumbnail,
 } from "./ui";
-import { duration, ideas, examples, groups, done, cover } from "./model";
+import { tracks } from "./library";
+import { symbols } from "./ui";
+import {
+  categories,
+  dailyIdea,
+  duration,
+  ideas,
+  examples,
+  groups,
+  done,
+  cover,
+} from "./model";
 import { Weekly, JourneyCard, LogList, RevisitCard } from "./personal";
 import { RoomList } from "./circles";
 
@@ -253,7 +264,7 @@ function Banner() {
   );
 }
 function IdeaCard({ item }) {
-  const { open } = useApp();
+  const { open, data } = useApp();
   const view = () => open({ type: "post", item });
   return (
     <article className="panel idea">
@@ -271,7 +282,8 @@ function IdeaCard({ item }) {
         <p>{item.text}</p>
         <div className="line">
           <small>
-            <Clock3 size={14} /> {item.minutes} min
+            <Clock3 size={14} /> {item.minutes} min{" "}
+            {data.logs.some((l) => l.source === item.id) && " · Tried ✓"}
           </small>
           <Try item={item} />
         </div>
@@ -280,7 +292,7 @@ function IdeaCard({ item }) {
   );
 }
 export function Home() {
-  const { go, data, sample, open } = useApp();
+  const { go, data, sample, open, day } = useApp();
   const [feed, setFeed] = useState(0);
   const [filter, filterBy] = useState("All");
   const [filters, setFilters] = useState(false);
@@ -351,7 +363,7 @@ export function Home() {
             <Title action="Discover more" onClick={() => go(1)}>
               An idea for today
             </Title>
-            <IdeaCard item={ideas[new Date().getDate() % ideas.length]} />
+            <IdeaCard item={dailyIdea(day, data.logs)} />
           </div>
         )}
       </section>
@@ -379,37 +391,212 @@ export function Home() {
 }
 
 export function Discover() {
-  const [cat, select] = useState("All");
+  const { data, open, day } = useApp();
+  const [selected, select] = useState("");
   const [quick, setQuick] = useState(false);
-  const visible = ideas.filter(
-    (i) => (cat === "All" || cat === i.cat) && (!quick || i.minutes <= 15),
+  const [fresh, setFresh] = useState(false);
+  const [query, search] = useState("");
+  const [page, setPage] = useState(0);
+  const [browse, setBrowse] = useState(false);
+  const current = tracks.find((t) => t.id === selected);
+  const completed = new Set(data.logs.map((l) => l.source).filter(Boolean));
+  const count = (list) => list.filter((i) => completed.has(i.id)).length;
+  const term = query.trim().toLowerCase();
+  const all = current?.activities || ideas;
+  const matches = all.filter(
+    (i) =>
+      (!quick || i.minutes <= 15) &&
+      (!fresh || !completed.has(i.id)) &&
+      [
+        i.title,
+        i.cat,
+        i.text,
+        i.question,
+        tracks.find((t) => t.id === i.track)?.title,
+      ]
+        .join(" ")
+        .toLowerCase()
+        .includes(term),
   );
+  const today = dailyIdea(day, data.logs);
+  const exploring = !!(current || term || quick || fresh || browse);
+  const reset = () => {
+    select("");
+    setQuick(false);
+    setFresh(false);
+    search("");
+    setPage(0);
+    setBrowse(false);
+  };
+  const last = Math.max(0, Math.ceil(matches.length / 6) - 1);
+  const index = Math.min(page, last);
   return (
-    <div className="stack">
-      <h1>Discover</h1>
-      <p>Pick a small activity to try away from the feed.</p>
-      <div className="chips">
-        {["All", ...ideas.map((i) => i.cat)].map((c) => (
-          <button key={c} aria-pressed={cat === c} onClick={() => select(c)}>
-            {c}
+    <div className="stack discover">
+      <div className="line">
+        <h1>Discover</h1>
+        <span className="kicker">
+          {count(ideas)} of {ideas.length} tried
+        </span>
+      </div>
+      {!exploring && (
+        <section className="daily">
+          <img src={cover(today.cat)} alt="" />
+          <div>
+            <span className="kicker">
+              <Sun size={16} />
+              Today’s practice · {today.minutes} min
+            </span>
+            <h2>{today.title}</h2>
+            <p>{today.text}</p>
+            <div className="row">
+              <button
+                className="primary"
+                onClick={() => open({ type: "post", item: today })}
+              >
+                Explore activity <ArrowRight size={16} />
+              </button>
+              <Save item={today} />
+            </div>
+          </div>
+        </section>
+      )}
+      {current && (
+        <div className="stack">
+          <button className="link" onClick={reset}>
+            ← All learning paths
           </button>
-        ))}
-        <button aria-pressed={quick} onClick={() => setQuick(!quick)}>
+          <h2>{current.title}</h2>
+          <p>
+            {current.description} · {count(all)} of {all.length} tried
+          </p>
+          <progress
+            aria-label="Activities tried"
+            value={count(all)}
+            max={all.length}
+          />
+        </div>
+      )}
+      <div className="chips browseTools">
+        <input
+          type="search"
+          aria-label="Search activities"
+          placeholder="Search activities or skills"
+          value={query}
+          onChange={(e) => {
+            search(e.target.value);
+            setPage(0);
+          }}
+        />
+        <button
+          aria-pressed={quick}
+          onClick={() => {
+            setQuick(!quick);
+            setPage(0);
+          }}
+        >
           <Clock3 size={15} />
           15 min or less
         </button>
+        <button
+          aria-pressed={fresh}
+          onClick={() => {
+            setFresh(!fresh);
+            setPage(0);
+          }}
+        >
+          Not tried
+        </button>
       </div>
-      <div className="grid">
-        {visible.map((i) => (
-          <IdeaCard key={i.id} item={i} />
-        ))}
-      </div>
-      {!visible.length && (
-        <Empty
-          title="No short activities in this topic"
-          action="Show all lengths"
-          onClick={() => setQuick(false)}
-        />
+      {!exploring ? (
+        <>
+          <Title action="All activities" onClick={() => setBrowse(true)}>
+            Learning paths
+          </Title>
+          <div className="grid paths">
+            {tracks.map((t, i) => {
+              const n = count(t.activities);
+              const Icon = symbols[categories.indexOf(t.cat)];
+              return (
+                <button
+                  className="panel track"
+                  key={t.id}
+                  onClick={() => {
+                    select(t.id);
+                    window.scrollTo(0, 0);
+                  }}
+                >
+                  <span className={"pathIcon tone" + (i % 5)}>
+                    <Icon size={22} />
+                  </span>
+                  <div>
+                    <h3>{t.title}</h3>
+                    <p>{t.description}</p>
+                    <div className="line">
+                      <small>
+                        {n} / {t.activities.length} tried
+                      </small>
+                      <ChevronRight size={16} />
+                    </div>
+                    <progress
+                      value={n}
+                      max={t.activities.length}
+                      aria-label={t.title}
+                    />
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </>
+      ) : (
+        <>
+          <Title action="Clear filters" onClick={reset}>
+            {matches.length} {matches.length === 1 ? "activity" : "activities"}
+          </Title>
+          {matches.length ? (
+            <>
+              <div className="grid">
+                {matches.slice(index * 6, index * 6 + 6).map((item) => (
+                  <IdeaCard key={item.id} item={item} />
+                ))}
+              </div>
+              {last > 0 && (
+                <div className="line">
+                  <button
+                    className="secondary"
+                    disabled={!index}
+                    onClick={() => {
+                      setPage(index - 1);
+                      window.scrollTo(0, 0);
+                    }}
+                  >
+                    Previous
+                  </button>
+                  <small>
+                    Page {index + 1} of {last + 1}
+                  </small>
+                  <button
+                    className="secondary"
+                    disabled={index === last}
+                    onClick={() => {
+                      setPage(index + 1);
+                      window.scrollTo(0, 0);
+                    }}
+                  >
+                    Next
+                  </button>
+                </div>
+              )}
+            </>
+          ) : (
+            <Empty
+              title="No matching activities"
+              text="Try a different word or remove a filter."
+              action="See learning paths"
+              onClick={reset}
+            />
+          )}
+        </>
       )}
     </div>
   );

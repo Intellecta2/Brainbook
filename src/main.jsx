@@ -20,7 +20,7 @@ import {
   ArrowUpRight,
   PanelLeftClose,
 } from "lucide-react";
-import { demo, blank, dayKey, dueLogs, groups, uid } from "./model";
+import { demo, blank, dayKey, dueLogs, groups } from "./model";
 import { Context, Avatar, IconBtn } from "./ui";
 import { Home, Discover, Saved, SearchView, PostDialog } from "./network";
 import {
@@ -38,6 +38,7 @@ import {
   Reminders,
 } from "./personal";
 import { Circles, RoomDialog } from "./circles";
+import { Account, AccountButton, Bootstrap, useJournalSync } from "./account";
 import "./style.css";
 
 const read = (key, fallback) => {
@@ -60,21 +61,29 @@ const routes = navigation.map(([name]) =>
   name.toLowerCase().replace("my ", ""),
 );
 const route = () => Math.max(0, routes.indexOf(location.hash.slice(1)));
-function App() {
+function App({ cloud }) {
+  const identity = cloud.user?.id;
+  const [localJournal] = useState(() => read("bb.personal", () => null));
   const [page, setPage] = useState(route);
   const [sample, setSample] = useState(() =>
-    read("bb.sample", () => !read("bb.personal", () => null)),
+    identity
+      ? false
+      : read("bb.sample", () => !read("bb.personal", () => null)),
   );
   const [data, setData] = useState(() =>
-    read(sample ? "bb.demo" : "bb.personal", sample ? demo : blank),
+    identity
+      ? cloud.journal || { ...blank(), name: cloud.user.handle }
+      : read(sample ? "bb.demo" : "bb.personal", sample ? demo : blank),
   );
+  const sync = useJournalSync(cloud, data);
   const [modal, open] = useState(null),
     [menu, setMenu] = useState(false),
     [message, setMessage] = useState("");
   const [warning, warn] = useState(false),
-    [timer, setTimer] = useState(() => read("bb.timer", () => null));
-  const [rooms, setRooms] = useState(() => read("bb.rooms", () => []));
-  const [identity] = useState(() => read("bb.identity", uid));
+    [timer, setTimer] = useState(() =>
+      identity ? null : read("bb.timer", () => null),
+    );
+  const [rooms, setRooms] = useState(cloud.rooms || []);
   const [day, setDay] = useState(dayKey());
   const hide = useRef();
   const toast = (text) => {
@@ -94,7 +103,12 @@ function App() {
     location.hash = routes[i];
     window.scrollTo(0, 0);
   };
-  const start = () => open({ type: "profile", fresh: true });
+  const start = () =>
+    open(
+      cloud.enabled
+        ? { type: "account", register: !localJournal }
+        : { type: "profile", fresh: true },
+    );
   const swap = (next, person) => {
     setData(
       person || read(next ? "bb.demo" : "bb.personal", next ? demo : blank),
@@ -128,12 +142,13 @@ function App() {
     };
   }, []);
   useEffect(() => {
+    if (identity) return;
     try {
       localStorage.setItem(
         sample ? "bb.demo" : "bb.personal",
         JSON.stringify(data),
       );
-      for (const [k, v] of Object.entries({ sample, rooms, identity, timer }))
+      for (const [k, v] of Object.entries({ sample, timer }))
         localStorage.setItem("bb." + k, JSON.stringify(v));
       warn(false);
     } catch {
@@ -141,6 +156,7 @@ function App() {
     }
   }, [sample, data, rooms, identity, timer]);
   const dialogMap = {
+    account: Account,
     log: LogForm,
     review: Review,
     recall: Recall,
@@ -166,6 +182,9 @@ function App() {
     <Context.Provider
       value={{
         data,
+        cloud,
+        sync,
+        localJournal,
         update,
         go,
         open,
@@ -302,6 +321,7 @@ function App() {
                 <kbd>⌘ K</kbd>
               </button>
               <div className="topActions">
+                <AccountButton />
                 <button
                   className="primary log"
                   onClick={() => open({ type: "log" })}
@@ -332,6 +352,30 @@ function App() {
               </div>
             </div>
           </header>
+          {sync.error && (
+            <div role="alert">
+              {sync.error}{" "}
+              {!sync.conflict && (
+                <button className="link" onClick={sync.retry}>
+                  Retry sync
+                </button>
+              )}{" "}
+              <button
+                className="link"
+                onClick={() => open({ type: "settings" })}
+              >
+                Export in Settings
+              </button>
+            </div>
+          )}
+          {cloud.offline && (
+            <div role="alert">
+              Cloud unavailable. You’re viewing this device only.{" "}
+              <button className="link" onClick={() => location.reload()}>
+                Reconnect
+              </button>
+            </div>
+          )}
           {warning && (
             <div role="alert">
               Browser storage is full or unavailable. Export your journal in
@@ -373,4 +417,4 @@ function App() {
     </Context.Provider>
   );
 }
-createRoot(document.getElementById("root")).render(<App />);
+createRoot(document.getElementById("root")).render(<Bootstrap App={App} />);

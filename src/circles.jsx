@@ -13,19 +13,7 @@ import { Avatar, Title, useApp, Empty, IconBtn, Thumbnail, Modal } from "./ui";
 import { groups, examples } from "./model";
 import { Post } from "./network";
 
-async function send(payload) {
-  const res = await fetch("/api/circles", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-  });
-  const result = await res
-    .json()
-    .catch(() => ({ error: "Circle service unavailable." }));
-  if (!res.ok || result.error)
-    throw Error(result.error || "Could not load circle.");
-  return result;
-}
+import { send, Account } from "./account";
 function Posts({ room, remove, busy }) {
   const { open } = useApp();
   return room.posts.map((p) => (
@@ -99,7 +87,26 @@ function RoomCard({ room, home }) {
   );
 }
 export function RoomList({ home }) {
-  const { rooms, open } = useApp();
+  const { rooms, open, cloud } = useApp();
+  if (!cloud.user)
+    return (
+      <Empty
+        title={
+          cloud.enabled ? "Check in with friends" : "Circles need a connection"
+        }
+        text={
+          cloud.enabled
+            ? "Sign in to join a private circle. Your personal journal stays on this device."
+            : "Shared circles aren’t connected yet. Your personal journal still works on this device."
+        }
+        action={cloud.enabled ? "Sign in" : "Discover activities"}
+        onClick={() =>
+          cloud.enabled
+            ? open({ type: "account" })
+            : (location.hash = "discover")
+        }
+      />
+    );
   return rooms.length ? (
     <>
       {rooms.map((r) => (
@@ -119,23 +126,26 @@ export function RoomList({ home }) {
   );
 }
 export function Circles() {
-  const { sample, selectCircle, open, start } = useApp();
+  const { sample, selectCircle, open, start, cloud } = useApp();
   return (
     <div className="stack narrow">
       <div className="line">
         <h1>Circles</h1>
-        <button
-          className="primary"
-          onClick={sample ? start : () => open({ type: "room" })}
-        >
-          <Plus size={17} />
-          {sample ? "Start yours" : "Create or join"}
-        </button>
+        {(sample || cloud.enabled) && (
+          <button
+            className="primary"
+            onClick={sample ? start : () => open({ type: "room" })}
+          >
+            <Plus size={17} />
+            {sample ? "Start yours" : "Create or join"}
+          </button>
+        )}
       </div>
       {sample ? (
         <>
           <p>
-            Explore sample check-ins. Create your own profile to invite friends.
+            Explore sample check-ins. Only signed-in members can share with
+            friends.
           </p>
           {groups.map((g) => (
             <button
@@ -159,10 +169,12 @@ export function Circles() {
         </>
       ) : (
         <>
-          <p>
-            Anyone with a circle’s code can read and post. Only share it with
-            people you trust.
-          </p>
+          {cloud.user && (
+            <p>
+              Anyone with a circle’s code can read and post. Only share it with
+              people you trust.
+            </p>
+          )}
           <RoomList />
         </>
       )}
@@ -175,7 +187,7 @@ export function RoomDialog() {
     modal: { example, room, entry },
     rooms,
     setRooms,
-    data,
+    cloud,
     identity,
     toast,
     start,
@@ -197,6 +209,11 @@ export function RoomDialog() {
         code: current?.code,
         ...params,
       });
+      if (op === "leave") {
+        setRooms(rooms.filter((r) => r.code !== current.code));
+        close();
+        return;
+      }
       set(result);
       setRooms((old) => [
         { name: result.name, code: result.code },
@@ -232,6 +249,7 @@ export function RoomDialog() {
       </Modal>
     );
 
+  if (!identity) return <Account />;
   function submit(e, op) {
     e.preventDefault();
     run(op, {
@@ -246,8 +264,8 @@ export function RoomDialog() {
         {!current ? (
           <>
             <small>
-              Anyone with the invite code can read and post under a chosen name.
-              Use with trusted friends only.
+              Anyone with the invite code can read and post with a Brainbook
+              account. Use with trusted friends only.
             </small>
             {entry &&
               rooms.map((r) => (
@@ -275,13 +293,13 @@ export function RoomDialog() {
                 Create circle
               </button>
             </form>
-            <form className="stack" onSubmit={(e) => submit(e, "read")}>
+            <form className="stack" onSubmit={(e) => submit(e, "join")}>
               <label>
                 Already invited?
                 <input
                   name="valueField"
                   required
-                  maxLength={24}
+                  maxLength={32}
                   placeholder="Paste invite code"
                 />
               </label>
@@ -293,8 +311,8 @@ export function RoomDialog() {
         ) : (
           <>
             <small>
-              Anyone with this code can read and post. Display names are
-              unverified.
+              Anyone with this code can read and post. Only invite people you
+              trust.
             </small>
             <div className="row">
               <input readOnly aria-label="Invite code" value={current.code} />
@@ -315,11 +333,11 @@ export function RoomDialog() {
               className="stack"
               onSubmit={(e) => {
                 e.preventDefault();
-                run("post", { body: text, name: data.name });
+                run("post", { body: text });
               }}
             >
               <label>
-                Check in as {data.name}
+                Check in as @{cloud.user.handle}
                 <textarea
                   rows="3"
                   placeholder="What did you try? What’s next?"
@@ -330,8 +348,8 @@ export function RoomDialog() {
                 />
               </label>
               <small>
-                Only your display name and the text above will be shared. Notes
-                and time stay private.
+                Only your username and the text above will be shared. Notes and
+                time stay private.
               </small>
               <button disabled={busy || !text.trim()} className="primary">
                 <Send size={17} />
@@ -364,16 +382,13 @@ export function RoomDialog() {
             {current.posts && <Posts room={current} remove={ask} busy={busy} />}
             {!current.posts?.length && !busy && !error && <p>No posts yet.</p>}
             <small>
-              Up to 25 recent messages shown. Leaving forgets the code on this
-              browser. Delete your posts first if needed.
+              Up to 25 recent messages shown. Leaving removes your membership.
+              Delete your posts first if needed.
             </small>
             <button
               className="secondary"
               disabled={busy}
-              onClick={() => {
-                setRooms(rooms.filter((r) => r.code !== current.code));
-                close();
-              }}
+              onClick={() => run("leave")}
             >
               <LogOut size={16} />
               Leave circle

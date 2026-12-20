@@ -429,6 +429,7 @@ export function LogForm() {
   const {
     data,
     update,
+    identity,
     modal: { entry, journey, item, minutes },
     open,
     toast,
@@ -446,6 +447,7 @@ export function LogForm() {
     if (!title.trim()) return toast("Add an activity title.");
     const log = {
       ...entry,
+      source: item?.id || entry?.source || linked?.source,
       date: f.date,
       title: title.trim(),
       journey: jid,
@@ -578,7 +580,7 @@ export function LogForm() {
         <div className="line">
           <small>
             <LockKeyhole size={14} />
-            This browser only
+            {identity ? "Private to my account" : "This browser only"}
           </small>
           <button className="primary">Save activity</button>
         </div>
@@ -923,8 +925,19 @@ function download(data) {
   setTimeout(() => URL.revokeObjectURL(url), 3000);
 }
 export function ProfileForm() {
-  const { data, modal, close, open, swap, update, sample, toast, start } =
-    useApp();
+  const {
+    data,
+    cloud,
+    identity,
+    modal,
+    close,
+    open,
+    swap,
+    update,
+    sample,
+    toast,
+    start,
+  } = useApp();
   const fresh = modal.fresh,
     settings = modal.type === "settings";
   const d = fresh ? blank() : data;
@@ -1019,7 +1032,9 @@ export function ProfileForm() {
       {!fresh && (
         <div className="stack settings">
           <small>
-            Private to this browser. Export a copy before clearing site data.
+            {identity
+              ? "Private to your cloud account."
+              : "Private to this browser. Export a copy before clearing site data."}
             Circle messages are stored separately.
           </small>
           <button className="link" onClick={() => download(data)}>
@@ -1037,13 +1052,25 @@ export function ProfileForm() {
               Restore hidden posts
             </button>
           )}
-          <button className="link" onClick={sample ? start : () => swap(true)}>
-            {sample
-              ? existing
-                ? "Return to my profile"
-                : "Start my own profile"
-              : "Explore demo profile"}
-          </button>
+          {(cloud.enabled || cloud.offline) && (
+            <button className="link" onClick={() => open({ type: "account" })}>
+              {identity
+                ? "Manage @" + cloud.user.handle
+                : "Sign in or create an account"}
+            </button>
+          )}
+          {!identity && (
+            <button
+              className="link"
+              onClick={sample ? start : () => swap(true)}
+            >
+              {sample
+                ? existing
+                  ? "Return to my profile"
+                  : "Start my own profile"
+                : "Explore demo profile"}
+            </button>
+          )}
           <a href="/vision.html" target="_blank" rel="noreferrer">
             The Brainbook vision <ArrowUpRight size={15} />
           </a>

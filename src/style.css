@@ -1473,3 +1473,197 @@ textarea {
     transition: none !important;
   }
 }
+.boot {
+  display: flex;
+  min-height: 80vh;
+  gap: 12px;
+  align-items: center;
+  justify-content: center;
+  color: var(--blue);
+  font-weight: 600;
+}
+.agree {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+.agree input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+}
+.agree a {
+  color: var(--blue);
+  text-decoration: underline;
+}
+.accountBtn {
+  white-space: nowrap;
+  font-size: 13px;
+}
+.daily {
+  display: flex;
+  align-items: stretch;
+  background: #eef3ff;
+  position: relative;
+  isolation: isolate;
+  border-radius: 22px;
+  overflow: hidden;
+}
+.daily > div {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  flex-direction: column;
+  max-width: 65%;
+  padding: 30px;
+}
+.daily h2 {
+  font-size: clamp(22px, 2.4vw, 31px);
+}
+.daily .kicker {
+  color: #345bd5;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.daily p {
+  color: var(--muted);
+  line-height: 1.65;
+}
+.daily img {
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  z-index: -1;
+  width: 43%;
+  height: 100%;
+  object-fit: cover;
+  mask-image: linear-gradient(90deg, transparent, #000 45%);
+}
+.track {
+  align-items: flex-start;
+  padding: 20px;
+  gap: 14px;
+  justify-content: flex-start;
+  transition:
+    box-shadow 0.2s,
+    border-color 0.2s;
+}
+.track:hover {
+  border-color: #9bb4ff;
+  box-shadow: 0 6px 24px #2c47700e;
+}
+.track > div {
+  flex: 1;
+  display: flex;
+  align-items: stretch;
+  flex-direction: column;
+  gap: 8px;
+  align-self: stretch;
+}
+.track .line {
+  margin-top: auto;
+}
+.track h3 {
+  font-size: 16px;
+}
+.track p {
+  font-weight: 430;
+  font-size: 13px;
+  margin-bottom: 8px;
+}
+.track progress {
+  height: 5px;
+}
+.pathIcon {
+  border-radius: 13px;
+  padding: 10px;
+  display: grid;
+  place-items: center;
+}
+.tone0 {
+  background: #edf1ff;
+  color: #345ddb;
+}
+.tone1 {
+  background: #e3f8ef;
+  color: #167657;
+}
+.tone2 {
+  background: #f4eeff;
+  color: #7545bb;
+}
+.tone3 {
+  background: #ffefe2;
+  color: #ab5814;
+}
+.tone4 {
+  background: #ffeaf2;
+  color: #b14068;
+}
+.browseTools input {
+  min-width: 200px;
+  flex: 1;
+}
+@media (max-width: 780px) {
+  .accountBtn span,
+  .accountBtn[aria-label="Sign in"] svg {
+    display: none;
+  }
+  .accountBtn {
+    padding: 5px;
+  }
+  .topActions {
+    gap: 5px;
+  }
+  .topAvatar {
+    display: none;
+  }
+}
+@media (max-width: 620px) {
+  .daily > div {
+    max-width: 100%;
+    padding: 22px;
+    gap: 10px;
+  }
+  .daily img {
+    opacity: 0.16;
+    width: 65%;
+  }
+  .daily .kicker {
+    font-size: 11px;
+  }
+  .browseTools input {
+    flex-basis: 100%;
+  }
+  .paths {
+    gap: 12px;
+  }
+  .discover .kicker {
+    letter-spacing: 0.04em;
+  }
+  .mobileMenu > svg {
+    display: none;
+  }
+  .topActions .log {
+    font-size: 11px;
+    padding: 8px;
+  }
+  .accountBtn {
+    font-size: 12px;
+  }
+}
+@media (max-width: 365px) {
+  .topActions .notification {
+    display: none;
+  }
+  .topActions {
+    gap: 0;
+  }
+  .topActions .log svg {
+    display: none;
+  }
+}

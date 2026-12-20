@@ -1,3 +1,4 @@
+import { practice } from "./library.js";
 export const dayKey = (offset = 0, now = new Date()) => {
   const d = new Date(now);
   d.setDate(d.getDate() + offset);
@@ -33,6 +34,14 @@ export const categories = [
   "People",
   "Rest",
   "Other",
+  "Communication",
+  "Civics",
+  "Self-care",
+  "Learning",
+  "Digital life",
+  "Careers",
+  "Environment",
+  "Languages",
 ];
 export const artwork = [
   "books",
@@ -47,6 +56,14 @@ export const artwork = [
   "books",
   "banner",
   "banner",
+  "books",
+  "places",
+  "banner",
+  "books",
+  "science",
+  "finance",
+  "sports",
+  "places",
 ];
 export const cover = (cat) =>
   "/art/" + (artwork[categories.indexOf(cat)] || "banner") + ".jpg";
@@ -155,7 +172,7 @@ export const examples = [
     action: "Find five colours in a film",
   },
 ];
-export const ideas = [
+const legacyIdeas = [
   [
     "Art",
     "Sketch your neighbourhood",
@@ -221,6 +238,7 @@ export const ideas = [
   question,
   action: title,
 }));
+export const ideas = [...practice, ...legacyIdeas];
 export function demo() {
   const journeys = [
     ["reading", "Read 12 books", "Books", 12, "Pick a short novel"],
@@ -296,4 +314,13 @@ export function demo() {
     logs,
     journeys,
   };
+}
+export function dailyIdea(day, logs) {
+  const tried = new Set(logs.map((l) => l.source));
+  const start = (Math.floor(Date.parse(day) / 86400000) * 19) % ideas.length;
+  for (let step = 0; step < ideas.length; step++) {
+    const idea = ideas[(start + step) % ideas.length];
+    if (!tried.has(idea.id)) return idea;
+  }
+  return ideas[start];
 }
