@@ -29,6 +29,26 @@ create table bb_posts (
 create index bb_posts_by_room on bb_posts(code,created desc);
 `;
 
+// Neon Data API roles can inherit public-schema grants. Only the app's
+// database owner should touch these tables; clients use /api/cloud.
+const restrictTables = `
+do $brainbook$
+declare
+  tbl text;
+  api_role text;
+begin
+  foreach tbl in array array['user','session','account','verification','rateLimit',
+                             'bb_journals','bb_rooms','bb_members','bb_posts'] loop
+    execute format('alter table public.%I enable row level security', tbl);
+    execute format('revoke all on table public.%I from public', tbl);
+    for api_role in select rolname from pg_roles where rolname in ('anonymous','authenticated') loop
+      execute format('revoke all on table public.%I from %I', tbl, api_role);
+    end loop;
+  end loop;
+end
+$brainbook$;
+`;
+
 export async function connect(connectionString, secret, origin) {
   const pool = new pg.Pool({
     connectionString,
@@ -42,9 +62,10 @@ export async function connect(connectionString, secret, origin) {
     await client.query("BEGIN");
     await client.query("select pg_advisory_xact_lock(8027102)");
     const { rows } = await client.query(
-      "select to_regclass('public.bb_journals') as installed",
+      "select relrowsecurity from pg_class where oid = to_regclass('public.bb_journals')",
     );
-    if (!rows[0].installed) await client.query(schema);
+    if (!rows.length) await client.query(schema);
+    if (!rows[0]?.relrowsecurity) await client.query(restrictTables);
     await client.query("COMMIT");
   } catch (e) {
     await client.query("ROLLBACK");

@@ -4,6 +4,38 @@ import { createServer } from "node:http";
 import { sandbox } from "../server/local.js";
 import handler, { disconnect } from "../api/cloud.js";
 import { blank } from "../src/model.js";
+import pg from "pg";
+import { connect } from "../server/database.js";
+
+test("Neon-style default grants cannot expose Brainbook tables", async (t) => {
+  const db = await sandbox();
+  const setup = new pg.Pool({ connectionString: db.connectionString });
+  t.after(async () => {
+    await setup.end();
+    await db.stop();
+  });
+  await setup.query(`
+    create role authenticated;
+    create role anonymous;
+    alter default privileges in schema public grant select,insert,update,delete on tables to authenticated, anonymous;
+  `);
+  const service = await connect(
+    db.connectionString,
+    db.secret,
+    "http://localhost:5180",
+  );
+  await service.pool.end();
+  const { rows } = await setup.query(`
+    select relname, relrowsecurity,
+      has_table_privilege('authenticated',oid,'select,insert,update,delete') as member,
+      has_table_privilege('anonymous',oid,'select,insert,update,delete') as guest
+    from pg_class where relnamespace='public'::regnamespace and relkind='r'
+  `);
+  assert.equal(rows.length, 9);
+  for (const row of rows) {
+    assert.ok(row.relrowsecurity && !row.member && !row.guest, row.relname);
+  }
+});
 
 test("account isolation, concurrency, membership and credential lifecycle", async (t) => {
   const db = await sandbox();
